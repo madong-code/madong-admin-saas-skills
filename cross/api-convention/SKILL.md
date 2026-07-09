@@ -1,6 +1,6 @@
 ---
 name: madong-cross-api-convention
-description: 前后端 API 对接规范，响应格式/错误码/查询操作符/分页
+description: 前后端 API 对接规范，响应格式/错误码/查询操作符/分页/RESTful URL
 globs:
   - "**/*.php"
   - "**/*.ts"
@@ -81,6 +81,70 @@ globs:
 | `sort` | string | '' | 自定义排序 |
 | `format` | string | 'normal' | 输出格式: normal/select/tree/table_tree |
 
+## RESTful URL 规范
+
+### HTTP 方法与路径约定
+
+| Method | Path | 说明 | 幂等 |
+|--------|------|------|------|
+| GET | `/{resource}` | 列表（分页） | ✅ |
+| GET | `/{resource}/{id}` | 详情 | ✅ |
+| POST | `/{resource}` | **创建**（禁止路径含 `{id}`） | ❌ |
+| PUT | `/{resource}/{id}` | 更新 | ✅ |
+| DELETE | `/{resource}/{id}` | 删除 | ✅ |
+| DELETE | `/{resource}` | 批量删除 | ✅ |
+
+> **核心规则：POST 路径中不得出现 `{id}` 等资源标识参数。** POST 用于创建新资源（集合端点），资源 ID 由后端生成。
+
+### 非标 CRUD 动作（状态切换）
+
+状态切换类操作（点赞、收藏、关注、标最佳答案等）使用 **PUT + 子路径**：
+
+| Method | Path | 说明 |
+|--------|------|------|
+| PUT | `/{resource}/{id}/like` | 点赞/取消点赞 |
+| PUT | `/{resource}/{id}/dislike` | 反对/取消反对 |
+| PUT | `/{resource}/{id}/collect` | 收藏/取消收藏 |
+| PUT | `/{resource}/{id}/follow` | 关注/取消关注 |
+| PUT | `/{resource}/{id}/best` | 标最佳答案 |
+
+> 动作语义通过 URL **子路径**表达（非 body 传参），HTTP 方法统一用 **PUT**（切换操作天然幂等）。
+
+### 其他非标操作
+
+| Method | Path | 说明 |
+|--------|------|------|
+| POST | `/{resource}/export` | 导出 |
+| POST | `/{resource}/import` | 导入 |
+| PUT | `/{resource}/changeStatus` | 批量更新状态 |
+
+### 反例（禁止）
+
+```typescript
+// ❌ POST 路径含 {id}
+request.post(`/resource/${id}`)
+
+// ❌ POST 路径含子资源 ID
+request.post(`/resource/${id}/like`)
+
+// ❌ body 传 type/id 代替路径表达
+request.post('/likes', { target_type: 'answer', target_id: 123 })
+```
+
+### 正例
+
+```typescript
+// ✅ 创建：POST 不带 id
+request.post('/resource', { name: 'test' })
+
+// ✅ 更新：PUT 带 id
+request.put(`/resource/${id}`, { name: 'test' })
+
+// ✅ 状态切换：PUT 带 id + 动作子路径
+request.put(`/answers/${id}/like`)
+request.put(`/questions/${id}/follow`)
+```
+
 ## 后端返回示例
 
 ```php
@@ -131,6 +195,8 @@ const res = await requestClient.delete('/system/menu/1');
 - 列表接口返回 `{items: [], total: N}` 格式
 - 查询操作符通过 URL query 传参
 - 前端 `requestClient` 自动处理成功/失败拦截
+- **POST 路径不出现 `{id}`**，创建用 POST，更新用 PUT
+- 状态切换动作（like/dislike/collect/follow）用 `PUT /resource/{id}/action`
 
 ## 检查清单
 
@@ -139,3 +205,5 @@ const res = await requestClient.delete('/system/menu/1');
 - [ ] 列表接口是否返回 `items` 和 `total`
 - [ ] 查询参数是否使用了标准操作符
 - [ ] 错误消息是否为中文且用户友好
+- [ ] POST 路径是否不含 `{id}`（创建用集合端点）
+- [ ] 状态切换是否用 PUT + 子路径（非 POST）
