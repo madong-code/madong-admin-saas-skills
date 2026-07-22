@@ -169,11 +169,12 @@ madong-saas-skills/
 │       ├── bootstrap/           # 直接 createApp + ElementPlus
 │       ├── component/           # 安装步骤组件（6 步骤）
 │       └── store/               # useInstallStore（选项式 API + SSE）
-└── cross/                       # 跨层 5 项
+└── cross/                       # 跨层 6 项
     ├── api-convention/          # API 对接规范
     ├── database/                # 数据库设计规范
     ├── app-skeleton/            # 站点脚手架
-    ├── git-convention/          # Git 提交规范（lefthook + commitlint + czg）
+    ├── git-convention/          # Git 提交规范（lefthook + commitlint + czg 工具链）
+    ├── commit-convention/       # 多仓库提交信息格式（backend/template/apps 的 scope 用法）
     └── lint-format/             # Lint/Format 规范（oxfmt + oxlint + eslint + stylelint）
 ```
 
@@ -242,7 +243,8 @@ madong-saas-skills/
 
 ### Git 提交规范
 
-> 完整规范见 `cross/git-convention/SKILL.md`，包括 lefthook + commitlint + czg 工具链。
+> 工具链（lefthook + commitlint + czg、分支命名）见 `cross/git-convention/SKILL.md`。
+> 各仓库的提交信息 scope 写法（backend 无 scope / apps/{name} 带应用名 scope）见 `cross/commit-convention/SKILL.md`。
 
 ```
 <type>(<scope>): <subject>
