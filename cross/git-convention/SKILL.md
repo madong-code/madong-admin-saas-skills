@@ -119,6 +119,53 @@ types(admin): 补充会员模块类型定义
 release: v5.7.0
 ```
 
+## Windows PowerShell 中文提交编码（重要，防踩坑）
+
+> **背景**：在 Windows PowerShell 里直接 `git commit -m "中文"`，提交进去的备注会变成乱码（如 `闥嗙伃鍙ㄣ€傜粨鏋滀负`），且混入 `€` 等字符。这是**存储级损坏，不是显示问题**，git 对象里的字节已被错误转换，不可逆，只能重写提交。
+
+### 根因
+
+- PowerShell 把字符串参数传给外部程序 `git` 时，用的是**系统 ANSI 代码页（GBK/cp936）**编码，而非 UTF-8。
+- 中文在脚本里是 UTF-8 字节，经 PowerShell 传参被二次编码，字节损坏后写进提交对象。
+- 这跟 Git Bash、终端字体、`core.quotepath` 显示配置无关。**只要是在 PowerShell 里给 `git commit -m` 传中文字面量，就必乱码。**
+
+### 正确做法（任选其一，按优先级）
+
+1. **推荐：把提交信息写成 UTF-8 文件，再 `-F` 读取**（绕开 PowerShell 传参）：
+   ```powershell
+   # 用 write_to_file 工具生成 UTF-8 文件（不要用 PowerShell 重定向/echo 写中文）
+   # 或确保文件是无 BOM 的标准 UTF-8
+   git commit -F _commit_msg.txt
+   ```
+   > 写文件时不要用 `python -c "...中文..."` 这类带中文字面量的命令，同样会被 PowerShell 传参损坏；应让 IDE 文件写入工具直接落盘 UTF-8。
+
+2. **在 Git Bash 里提交**：Git Bash 走 UTF-8，`git commit -m "中文"` 正常。
+
+3. **提交信息用纯 ASCII/英文**：彻底避免编码问题。
+
+### 验证提交是否损坏（快速判断存储 vs 显示）
+
+用 Python 读 git 对象原始字节，**命令里不要含中文字面量**：
+```powershell
+python -c "import subprocess; raw=subprocess.run(['git','log','-1','--format=%B','HEAD'],capture_output=True).stdout; print(raw.decode('utf-8'))"
+```
+- 能正常解出中文 → 存储正确，只是终端显示问题。
+- `UnicodeDecodeError` 或出现 `闥嗙伃鍙ㄣ€?` 乱码 + `€` → 存储已损坏，需重写。
+
+### 修复已损坏的提交备注
+
+提交**未 push** 时，用 `git commit --amend -F <UTF-8文件>` 重写（文件内容不变，仅改 message，tree hash 保持）：
+```powershell
+git commit --amend -F _commit_msg.txt   # 新 commit 哈希，中文正确
+```
+> 仅当提交未推送到远程时 amend 才安全；已 push 请与团队确认或用 `git rebase`。
+
+### 检查清单（追加）
+
+- [ ] 若在 Windows PowerShell 提交，是否避免了对 `git commit -m` 传中文字面量？
+- [ ] 含中文的提交信息，是否改用 `-F <UTF-8文件>` 或 Git Bash？
+- [ ] 提交后是否用上面的 Python 验证过字节未被损坏？
+
 ## 检查清单
 
 - [ ] 提交信息是否符合 `<type>(<scope>): <subject>` 格式
@@ -126,3 +173,4 @@ release: v5.7.0
 - [ ] scope 是否在允许的枚举值内
 - [ ] header 长度是否超过 108 字符
 - [ ] 分支命名是否遵循规范
+- [ ] 中文提交是否绕开了 PowerShell `-m` 传参（见上方"Windows PowerShell 中文提交编码"）
