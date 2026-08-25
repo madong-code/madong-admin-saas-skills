@@ -63,6 +63,25 @@ scope 从 workspace 包名动态生成，加上固定选项：
 - subject 和 type 不能为空
 - 扩展自 `@commitlint/config-conventional`
 
+## 终端编码注意事项（Windows / PowerShell）
+
+在 Windows PowerShell（含 IDE 内置终端）下，命令行参数默认以 GBK 传给 git，含中文的提交信息会被存成乱码字节。`git log` 在 GBK 控制台回显时也会显示乱码。**git 仓库内实际存储的是提交时刻传入的字节**，与控制台显示编码无关。
+
+为彻底规避，统一采用「先写文件、再读文件」的方式提交中文明文：
+
+1. 用 UTF-8（带 BOM 亦可，git 会剥离 BOM）将完整提交信息写入临时文件，例如仓库根目录的 `.commitmsg.tmp`：
+   - 推荐用编辑器 / `write_to_file` 等能锁定 UTF-8 的工具创建，不要用 `echo` / `Write-Output` 等可能按系统默认编码输出的命令。
+2. 用 `-F`（读取文件）提交，而非 `-m` 直接传参：
+   ```bash
+   git add <files>
+   git commit -F .commitmsg.tmp        # 新提交
+   git commit --amend -F .commitmsg.tmp # 修正最近一次（如已乱码）
+   ```
+3. 提交成功后删除临时文件：`rm .commitmsg.tmp`（或 `del`）。
+4. 验证：用 IDE 的 Git 面板 / Sourcetree 等 UTF-8 工具查看 `git log`，确认中文正常；终端 `git log` 若仍显示乱码属控制台编码问题，提交内容本身无乱码。
+
+> 纯英文/ASCII 提交信息不受此限制，可直接 `git commit -m "..."`。
+
 ## czg 快捷别名
 
 ```bash
@@ -172,5 +191,6 @@ git commit --amend -F _commit_msg.txt   # 新 commit 哈希，中文正确
 - [ ] type 是否在允许的枚举值内
 - [ ] scope 是否在允许的枚举值内
 - [ ] header 长度是否超过 108 字符
+- [ ] 含中文的提交信息是否使用「写文件 + `commit -F`」方式（避免 PowerShell 下乱码）
 - [ ] 分支命名是否遵循规范
 - [ ] 中文提交是否绕开了 PowerShell `-m` 传参（见上方"Windows PowerShell 中文提交编码"）
