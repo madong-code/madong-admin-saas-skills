@@ -14,6 +14,10 @@ powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target cod
 powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target cursor
 powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target trae
 powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target copilot
+powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target claude
+powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target windsurf
+powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target agents
+powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target gemini
 ```
 
 ### macOS / Linux
@@ -29,6 +33,10 @@ chmod +x madong-saas-skills/sync.sh
 ./madong-saas-skills/sync.sh cursor
 ./madong-saas-skills/sync.sh trae
 ./madong-saas-skills/sync.sh copilot
+./madong-saas-skills/sync.sh claude
+./madong-saas-skills/sync.sh windsurf
+./madong-saas-skills/sync.sh agents
+./madong-saas-skills/sync.sh gemini
 ```
 
 执行后根据你使用的编辑器查看对应章节：
@@ -54,6 +62,29 @@ chmod +x madong-saas-skills/sync.sh
 ### GitHub Copilot
 - 所有规范聚合在 `.github/copilot-instructions.md`
 - 自动读取，无需操作
+
+### Claude Code
+| 功能 | 查看位置 | 文件位置 |
+|------|---------|---------|
+| **规则（Rules）** | 自动加载 | `.claude/rules/{name}.md` |
+
+启动后自动加载，官方建议规则文件提交到 git 以便团队共享。
+
+### Windsurf
+| 功能 | 查看位置 | 文件位置 |
+|------|---------|---------|
+| **规则（Rules）** | 设置 → Rules | `.windsurf/rules/{name}.md` |
+
+启动后自动加载，无需额外配置。
+
+### AGENTS.md（通用标准）
+- 聚合为根目录 `AGENTS.md`
+- 被 **Codex / Cline / Roo Code / OpenCode / Devin / Qwen Code** 等大量工具原生读取
+- 一份文件覆盖最多的工具，推荐作为「项目入职手册」
+
+### Gemini CLI
+- 聚合为根目录 `GEMINI.md`
+- Google 官方 CLI 自动读取，无需操作
 
 ---
 
@@ -86,6 +117,10 @@ bash madong-saas-skills/sync.sh trae
 | **Trae Rules** | `.trae/rules/{name}/` | `{name}/rule.md` | - |
 | **Trae Skills** | `.agents/skills/{name}/` | `{name}/SKILL.md` | - |
 | **GitHub Copilot** | `.github/copilot-instructions.md` | 聚合 Markdown | 1 |
+| **Claude Code** | `.claude/rules/{name}.md` | 每技能一个规则 | - |
+| **Windsurf** | `.windsurf/rules/{name}.md` | 每技能一个规则 | - |
+| **AGENTS.md** | `AGENTS.md`（根目录） | 聚合 Markdown | 1 |
+| **Gemini CLI** | `GEMINI.md`（根目录） | 聚合 Markdown | 1 |
 
 > 每次修改 `madong-saas-skills/` 下的源文件后，重新运行脚本即可同步到所有编辑器。
 
@@ -205,6 +240,10 @@ madong-saas-skills/
 - **Trae Rules**：复制到 `.trae/rules/{name}/rule.md`
 - **Trae Skills**：复制到 `.agents/skills/{name}/SKILL.md`
 - **Copilot**：内容聚合到 `.github/copilot-instructions.md`
+- **Claude Code**：复制到 `.claude/rules/{name}.md`
+- **Windsurf**：复制到 `.windsurf/rules/{name}.md`
+- **AGENTS.md**：内容聚合到根目录 `AGENTS.md`
+- **Gemini CLI**：内容聚合到根目录 `GEMINI.md`
 
 ---
 

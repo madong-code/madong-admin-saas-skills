@@ -9,6 +9,10 @@
 #   ./sync.sh cursor                   # 只同步 Cursor
 #   ./sync.sh trae                     # 只同步 Trae (Skills + Rules)
 #   ./sync.sh copilot                  # 只同步 Copilot
+#   ./sync.sh claude                   # 只同步 Claude Code
+#   ./sync.sh windsurf                 # 只同步 Windsurf
+#   ./sync.sh agents                   # 只同步 AGENTS.md (Codex/Cline/Roo/OpenCode)
+#   ./sync.sh gemini                   # 只同步 Gemini CLI
 #   ./sync.sh codebuddy,cursor         # 同步多个
 
 set -euo pipefail
@@ -23,7 +27,7 @@ if [ $# -gt 0 ]; then
 fi
 
 if [ ${#RAW_TARGETS[@]} -eq 0 ]; then
-    TARGETS=("codebuddy" "cursor" "trae" "copilot")
+    TARGETS=("codebuddy" "cursor" "trae" "copilot" "claude" "windsurf" "agents" "gemini")
     LABEL="all"
 else
     TARGETS=()
@@ -48,6 +52,110 @@ get_skill_name() {
     local skill_file="$1"
     local rel_path="${skill_file#$SRC_DIR/}"
     echo "${rel_path//\//-}" | sed 's/-SKILL\.md$//'
+}
+
+# 辅助函数：生成 Claude Code 规则（globs 转数组格式）
+build_claude_rule() {
+    local skill="$1" dest="$2" content frontmatter body desc line g
+    local -a globs_list=()
+
+    content=$(cat "$skill")
+    if echo "$content" | head -1 | tr -d '\r' | grep -q '^---$'; then
+        frontmatter=$(echo "$content" | sed -n '1,/^---/p' | sed '1d;$d')
+        body=$(echo "$content" | sed '1,/^---/d' | sed '1,/^---/d')
+
+        desc=""
+        globs_list=()
+        while IFS= read -r line; do
+            if [[ "$line" =~ ^description:\ *(.*) ]]; then desc="${BASH_REMATCH[1]}"; fi
+            if [[ "$line" =~ ^\ +-\ +\"(.*)\" ]]; then globs_list+=("${BASH_REMATCH[1]}"); fi
+        done <<< "$frontmatter"
+
+        new_front=()
+        [ -n "$desc" ] && new_front+=("description: $desc")
+        if [ ${#globs_list[@]} -gt 0 ]; then
+            globs_arr="["
+            for g in "${globs_list[@]}"; do globs_arr+="\"$g\", "; done
+            globs_arr="${globs_arr%, }]"
+            new_front+=("globs: $globs_arr")
+        fi
+
+        {
+            echo "---"
+            printf '%s\n' "${new_front[@]}"
+            echo "---"
+            echo "$body"
+        } > "$dest"
+    else
+        cp "$skill" "$dest"
+    fi
+}
+
+# 辅助函数：生成 Windsurf 规则（globs 逗号分隔）
+build_windsurf_rule() {
+    local skill="$1" dest="$2" content frontmatter body desc line
+    local -a globs_list=()
+
+    content=$(cat "$skill")
+    if echo "$content" | head -1 | tr -d '\r' | grep -q '^---$'; then
+        frontmatter=$(echo "$content" | sed -n '1,/^---/p' | sed '1d;$d')
+        body=$(echo "$content" | sed '1,/^---/d' | sed '1,/^---/d')
+
+        desc=""
+        globs_list=()
+        while IFS= read -r line; do
+            if [[ "$line" =~ ^description:\ *(.*) ]]; then desc="${BASH_REMATCH[1]}"; fi
+            if [[ "$line" =~ ^\ +-\ +\"(.*)\" ]]; then globs_list+=("${BASH_REMATCH[1]}"); fi
+        done <<< "$frontmatter"
+
+        new_front=("alwaysApply: false")
+        [ -n "$desc" ] && new_front+=("description: $desc")
+        if [ ${#globs_list[@]} -gt 0 ]; then
+            IFS=', '; new_front+=("globs: \"${globs_list[*]}\""); unset IFS
+        fi
+
+        {
+            echo "---"
+            printf '%s\n' "${new_front[@]}"
+            echo "---"
+            echo "$body"
+        } > "$dest"
+    else
+        cp "$skill" "$dest"
+    fi
+}
+
+# 辅助函数：聚合全部 SKILL.md 为单个规则文件（AGENTS.md / GEMINI.md 用）
+write_aggregated() {
+    local dest="$1"
+    {
+        echo "# Madong SaaS Project Instructions"
+        echo ""
+        echo "Project-wide coding rules and conventions for the Madong SaaS project."
+        echo ""
+
+        local skill rel_path category base skill_name content
+        for skill in "${SKILL_FILES[@]}"; do
+            rel_path="${skill#$SRC_DIR/}"
+            category=$(echo "$rel_path" | cut -d'/' -f1)
+            base=$(basename "$(dirname "$skill")")
+            skill_name="$base"
+
+            echo "---"
+            echo ""
+            echo "## $category / $skill_name"
+            echo ""
+
+            content=$(cat "$skill")
+            if echo "$content" | head -1 | tr -d '\r' | grep -q '^---$'; then
+                content=$(echo "$content" | sed '1,/^---/d' | sed '1,/^---/d')
+            fi
+            echo "$content" | sed 's/^[[:space:]]*$//'
+            echo ""
+        done
+    } > "$dest"
+    echo "  [Aggregated] $(basename "$dest")"
+    echo ""
 }
 
 # =============================================================
@@ -101,7 +209,7 @@ if [[ " ${TARGETS[*]} " =~ " trae " ]]; then
 
         # 解析 frontmatter 并转换格式
         content=$(cat "$skill")
-        if echo "$content" | head -1 | grep -q '^---$'; then
+        if echo "$content" | head -1 | tr -d '\r' | grep -q '^---$'; then
             # 提取 frontmatter
             frontmatter=$(echo "$content" | sed -n '1,/^---/p' | sed '1d;$d')
             body=$(echo "$content" | sed '1,/^---/d' | sed '1,/^---/d')
@@ -179,7 +287,7 @@ if [[ " ${TARGETS[*]} " =~ " copilot " ]]; then
 
             content=$(cat "$skill")
             # 去除 frontmatter
-            if echo "$content" | head -1 | grep -q '^---$'; then
+            if echo "$content" | head -1 | tr -d '\r' | grep -q '^---$'; then
                 content=$(echo "$content" | sed '1,/^---/d' | sed '1,/^---/d')
             fi
             echo "$content" | sed 's/^[[:space:]]*$//'
@@ -189,6 +297,50 @@ if [[ " ${TARGETS[*]} " =~ " copilot " ]]; then
 
     echo "  [Copilot] copilot-instructions.md"
     echo ""
+fi
+
+# =============================================================
+# 5. Claude Code
+# =============================================================
+if [[ " ${TARGETS[*]} " =~ " claude " ]]; then
+    CLAUDE_DIR="$ROOT/.claude/rules"
+    mkdir -p "$CLAUDE_DIR"
+
+    for skill in "${SKILL_FILES[@]}"; do
+        name=$(get_skill_name "$skill")
+        build_claude_rule "$skill" "$CLAUDE_DIR/$name.md"
+        echo "  [Claude] $name.md"
+    done
+    echo ""
+fi
+
+# =============================================================
+# 6. Windsurf
+# =============================================================
+if [[ " ${TARGETS[*]} " =~ " windsurf " ]]; then
+    WINDSURF_DIR="$ROOT/.windsurf/rules"
+    mkdir -p "$WINDSURF_DIR"
+
+    for skill in "${SKILL_FILES[@]}"; do
+        name=$(get_skill_name "$skill")
+        build_windsurf_rule "$skill" "$WINDSURF_DIR/$name.md"
+        echo "  [Windsurf] $name.md"
+    done
+    echo ""
+fi
+
+# =============================================================
+# 7. AGENTS.md（通用标准：Codex / Cline / Roo / OpenCode / Devin 等）
+# =============================================================
+if [[ " ${TARGETS[*]} " =~ " agents " ]]; then
+    write_aggregated "$ROOT/AGENTS.md"
+fi
+
+# =============================================================
+# 8. Gemini CLI
+# =============================================================
+if [[ " ${TARGETS[*]} " =~ " gemini " ]]; then
+    write_aggregated "$ROOT/GEMINI.md"
 fi
 
 # =============================================================
@@ -202,6 +354,10 @@ if [ ! -f "$GITIGNORE_PATH" ]; then
 .trae/
 .agents/
 .github/copilot-instructions.md
+.claude/rules/
+.windsurf/rules/
+AGENTS.md
+GEMINI.md
 EOF
 fi
 
@@ -209,9 +365,13 @@ fi
 # 结果汇总
 # =============================================================
 echo "======= Sync Complete ======="
-if [[ " ${TARGETS[*]} " =~ " codebuddy " ]]; then echo "  CodeBuddy   : .codebuddy/skills/{name}/  ${#SKILL_FILES[@]} SKILL.md"; fi
-if [[ " ${TARGETS[*]} " =~ " cursor " ]];   then echo "  Cursor      : .cursor/rules/{name}/     ${#SKILL_FILES[@]} rule.mdc"; fi
-if [[ " ${TARGETS[*]} " =~ " trae " ]];     then echo "  Trae Rules  : .trae/rules/{name}/       ${#SKILL_FILES[@]} rule.md"; fi
-if [[ " ${TARGETS[*]} " =~ " trae " ]];     then echo "  Trae Skills : .agents/skills/{name}/    ${#SKILL_FILES[@]} SKILL.md"; fi
-if [[ " ${TARGETS[*]} " =~ " copilot " ]];  then echo "  Copilot     : .github/                  1 aggregated"; fi
+if [[ " ${TARGETS[*]} " =~ " codebuddy " ]]; then echo "  CodeBuddy   : .codebuddy/skills/{name}/     ${#SKILL_FILES[@]} SKILL.md"; fi
+if [[ " ${TARGETS[*]} " =~ " cursor " ]];   then echo "  Cursor      : .cursor/rules/{name}/        ${#SKILL_FILES[@]} rule.mdc"; fi
+if [[ " ${TARGETS[*]} " =~ " trae " ]];     then echo "  Trae Rules  : .trae/rules/{name}/          ${#SKILL_FILES[@]} rule.md"; fi
+if [[ " ${TARGETS[*]} " =~ " trae " ]];     then echo "  Trae Skills : .agents/skills/{name}/       ${#SKILL_FILES[@]} SKILL.md"; fi
+if [[ " ${TARGETS[*]} " =~ " copilot " ]];  then echo "  Copilot     : .github/                    1 aggregated"; fi
+if [[ " ${TARGETS[*]} " =~ " claude " ]];   then echo "  Claude      : .claude/rules/{name}.md      ${#SKILL_FILES[@]} md"; fi
+if [[ " ${TARGETS[*]} " =~ " windsurf " ]]; then echo "  Windsurf    : .windsurf/rules/{name}.md    ${#SKILL_FILES[@]} md"; fi
+if [[ " ${TARGETS[*]} " =~ " agents " ]];   then echo "  AGENTS.md   : ./AGENTS.md                  1 aggregated"; fi
+if [[ " ${TARGETS[*]} " =~ " gemini " ]];   then echo "  Gemini      : ./GEMINI.md                  1 aggregated"; fi
 echo "============================="
