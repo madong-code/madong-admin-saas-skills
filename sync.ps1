@@ -5,7 +5,7 @@
 
 .PARAMETER target
   指定要同步的编辑器，多个用逗号分隔。可选值：
-    codebuddy, cursor, trae, copilot, claude, windsurf, agents, gemini
+    codebuddy, cursor, trae, copilot, claude, windsurf, agents, gemini, qoder
   不传则同步全部。
 
 .EXAMPLE
@@ -20,6 +20,9 @@
 
   # 同步多个
   powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target codebuddy,cursor
+
+  # 只同步 Qoder（项目级 .qoder\skills）
+  powershell -ExecutionPolicy Bypass -File madong-saas-skills\sync.ps1 -target qoder
 #>
 
 param(
@@ -33,7 +36,7 @@ $srcDir = $PSScriptRoot
 # 解析目标
 $rawTargets = if ($target) { $target } else { @() }
 if ($rawTargets.Count -eq 0) {
-    $targets = @('codebuddy', 'cursor', 'trae', 'copilot', 'claude', 'windsurf', 'agents', 'gemini')
+    $targets = @('codebuddy', 'cursor', 'trae', 'copilot', 'claude', 'windsurf', 'agents', 'gemini', 'qoder')
     $label = 'all'
 } else {
     $targets = $rawTargets | ForEach-Object { $_.ToLower().Trim() }
@@ -313,6 +316,24 @@ if ($targets -contains 'gemini') {
 }
 
 # =============================================================
+# 9. Qoder（项目级 .qoder/skills，SKILL.md 原样复制）
+# =============================================================
+if ($targets -contains 'qoder') {
+    $qoderDir = Join-Path $root '.qoder\skills'
+    New-Item -ItemType Directory -Force -Path $qoderDir | Out-Null
+
+    foreach ($skill in $skills) {
+        $name = Get-SkillName $skill
+        $skillDir = Join-Path $qoderDir $name
+        New-Item -ItemType Directory -Force -Path $skillDir | Out-Null
+        $dest = Join-Path $skillDir 'SKILL.md'
+        Copy-Item -Path $skill.FullName -Destination $dest -Force
+        Write-Host "  [Qoder] $name/SKILL.md" -ForegroundColor Cyan
+    }
+    Write-Host ""
+}
+
+# =============================================================
 # .gitignore (always, in skills source dir)
 # =============================================================
 $gitignorePath = Join-Path $srcDir '.gitignore'
@@ -325,6 +346,7 @@ if (-not (Test-Path $gitignorePath)) {
 .github/copilot-instructions.md
 .claude/rules/
 .windsurf/rules/
+.qoder/
 AGENTS.md
 GEMINI.md
 "@ | Set-Content -Path $gitignorePath -Encoding UTF8
@@ -343,4 +365,5 @@ if ($targets -contains 'claude')   { Write-Summary 'Claude'       '.claude/rules
 if ($targets -contains 'windsurf') { Write-Summary 'Windsurf'     '.windsurf/rules/{name}.md'    $skills.Count 'md'        }
 if ($targets -contains 'agents')   { Write-Summary 'AGENTS.md'    './AGENTS.md'                  '1'           'aggregated' }
 if ($targets -contains 'gemini')   { Write-Summary 'Gemini'       './GEMINI.md'                  '1'           'aggregated' }
+if ($targets -contains 'qoder')    { Write-Summary 'Qoder'        '.qoder/skills/{name}/'        $skills.Count 'SKILL.md'  }
 Write-Host "=============================" -ForegroundColor Yellow

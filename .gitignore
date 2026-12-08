@@ -5,5 +5,6 @@
 .github/copilot-instructions.md
 .claude/rules/
 .windsurf/rules/
+.qoder/
 AGENTS.md
 GEMINI.md

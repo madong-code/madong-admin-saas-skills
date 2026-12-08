@@ -13,6 +13,7 @@
 #   ./sync.sh windsurf                 # 只同步 Windsurf
 #   ./sync.sh agents                   # 只同步 AGENTS.md (Codex/Cline/Roo/OpenCode)
 #   ./sync.sh gemini                   # 只同步 Gemini CLI
+#   ./sync.sh qoder                    # 只同步 Qoder（项目级 .qoder/skills）
 #   ./sync.sh codebuddy,cursor         # 同步多个
 
 set -euo pipefail
@@ -27,7 +28,7 @@ if [ $# -gt 0 ]; then
 fi
 
 if [ ${#RAW_TARGETS[@]} -eq 0 ]; then
-    TARGETS=("codebuddy" "cursor" "trae" "copilot" "claude" "windsurf" "agents" "gemini")
+    TARGETS=("codebuddy" "cursor" "trae" "copilot" "claude" "windsurf" "agents" "gemini" "qoder")
     LABEL="all"
 else
     TARGETS=()
@@ -344,6 +345,23 @@ if [[ " ${TARGETS[*]} " =~ " gemini " ]]; then
 fi
 
 # =============================================================
+# 9. Qoder（项目级 .qoder/skills，SKILL.md 原样复制）
+# =============================================================
+if [[ " ${TARGETS[*]} " =~ " qoder " ]]; then
+    QODER_DIR="$ROOT/.qoder/skills"
+    mkdir -p "$QODER_DIR"
+
+    for skill in "${SKILL_FILES[@]}"; do
+        name=$(get_skill_name "$skill")
+        skill_dir="$QODER_DIR/$name"
+        mkdir -p "$skill_dir"
+        cp "$skill" "$skill_dir/SKILL.md"
+        echo "  [Qoder] $name/SKILL.md"
+    done
+    echo ""
+fi
+
+# =============================================================
 # .gitignore (always, in skills source dir)
 # =============================================================
 GITIGNORE_PATH="$SRC_DIR/.gitignore"
@@ -356,6 +374,7 @@ if [ ! -f "$GITIGNORE_PATH" ]; then
 .github/copilot-instructions.md
 .claude/rules/
 .windsurf/rules/
+.qoder/
 AGENTS.md
 GEMINI.md
 EOF
@@ -374,4 +393,5 @@ if [[ " ${TARGETS[*]} " =~ " claude " ]];   then echo "  Claude      : .claude/r
 if [[ " ${TARGETS[*]} " =~ " windsurf " ]]; then echo "  Windsurf    : .windsurf/rules/{name}.md    ${#SKILL_FILES[@]} md"; fi
 if [[ " ${TARGETS[*]} " =~ " agents " ]];   then echo "  AGENTS.md   : ./AGENTS.md                  1 aggregated"; fi
 if [[ " ${TARGETS[*]} " =~ " gemini " ]];   then echo "  Gemini      : ./GEMINI.md                  1 aggregated"; fi
+if [[ " ${TARGETS[*]} " =~ " qoder " ]];     then echo "  Qoder       : .qoder/skills/{name}/        ${#SKILL_FILES[@]} SKILL.md"; fi
 echo "============================="
